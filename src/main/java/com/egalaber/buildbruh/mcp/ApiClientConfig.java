@@ -1,6 +1,8 @@
 package com.egalaber.buildbruh.mcp;
 
+import com.egalaber.buildbruh.mcp.api.DeploymentsApi;
 import com.egalaber.buildbruh.mcp.api.ProjectsApi;
+import com.egalaber.buildbruh.mcp.api.ServersApi;
 import com.egalaber.buildbruh.mcp.api.invoker.ApiClient;
 import java.time.Duration;
 import org.apache.hc.client5.http.config.ConnectionConfig;
@@ -47,5 +49,15 @@ public class ApiClientConfig {
     @Bean
     ProjectsApi projectsApi(ApiClient apiClient) {
         return new ProjectsApi(apiClient);
+    }
+
+    @Bean
+    DeploymentsApi deploymentsApi(ApiClient apiClient) {
+        return new DeploymentsApi(apiClient);
+    }
+
+    @Bean
+    ServersApi serversApi(ApiClient apiClient) {
+        return new ServersApi(apiClient);
     }
 }

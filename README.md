@@ -9,6 +9,9 @@ at `/mcp`, statelessly (no session), and calls the Build Bruh API with the token
 | Tool | What it returns |
 |---|---|
 | `list_projects` | All projects of the Team with their branches, inactive ones included |
+| `current_deployment` | What is deployed on a server now: its latest deployment, with the deployed builds and its `data` |
+| `search_deployments` | The Team's deployments, newest first, one page at a time; filter by server and by the deployment's `data` |
+| `list_servers` | The Team's servers: name, nickname, description |
 
 Every tool is read-only and returns the API's JSON as text.
 
