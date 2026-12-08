@@ -2,7 +2,7 @@
 
 Spring Boot 4.2 (Java 25) MCP server for the Build Bruh API, on Spring AI 2.1 (`STATELESS` protocol, WebMVC, endpoint `/mcp`). Tests are Spock specs (Groovy). Build, test, run and connect a client: see `README.md`.
 
-Package `com.egalaber.buildbruh.mcp`: `TeamTokenFilter` (the 401 on `/mcp`), `ForwardAuthorizationInterceptor` + `ApiClientConfig` (the API client), `ProjectTools`, `DeploymentTools`, `BuildSetTools` (`@McpTool` methods), `ApiToolResults` (maps API outcomes to tool results).
+Package `com.egalaber.buildbruh.mcp`: `TeamTokenFilter` (the 401 on `/mcp`), `ForwardAuthorizationInterceptor` + `ApiClientConfig` (the API client), `ProjectTools`, `DeploymentTools`, `BuildSetTools`, `BuildTools` (`@McpTool` methods), `ApiToolResults` (maps API outcomes to tool results).
 
 ## Gotchas
 

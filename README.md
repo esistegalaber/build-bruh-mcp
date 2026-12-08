@@ -17,6 +17,11 @@ at `/mcp`, statelessly (no session), and calls the Build Bruh API with the token
 | `get_build_set` | One build set's templates by name |
 | `resolve_build_set` | The builds a named build set selects right now, one per project |
 | `preview_build_templates` | The builds ad-hoc templates would select now, like `resolve_build_set` for a set that doesn't exist; saves nothing |
+| `get_build` | One build by its id, with its full `data` |
+| `search_builds` | The Team's builds, newest first, one page at a time; filter by project, branch, build number range (exclusive bounds) and `data` |
+| `current_build_number` | The latest build number handed out for a project and branch (0 if none yet); changes nothing |
+| `get_stats` | Counts of the Team's projects, branches and builds |
+| `list_project_branches` | The active projects and their branch names |
 
 Every tool is read-only and returns the API's JSON as text.
 

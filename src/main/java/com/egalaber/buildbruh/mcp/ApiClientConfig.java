@@ -1,9 +1,13 @@
 package com.egalaber.buildbruh.mcp;
 
+import com.egalaber.buildbruh.mcp.api.BuildNumbersApi;
 import com.egalaber.buildbruh.mcp.api.BuildSetsApi;
+import com.egalaber.buildbruh.mcp.api.BuildsApi;
 import com.egalaber.buildbruh.mcp.api.DeploymentsApi;
 import com.egalaber.buildbruh.mcp.api.ProjectsApi;
+import com.egalaber.buildbruh.mcp.api.SearchDataApi;
 import com.egalaber.buildbruh.mcp.api.ServersApi;
+import com.egalaber.buildbruh.mcp.api.StatsApi;
 import com.egalaber.buildbruh.mcp.api.invoker.ApiClient;
 import java.time.Duration;
 import org.apache.hc.client5.http.config.ConnectionConfig;
@@ -65,5 +69,25 @@ public class ApiClientConfig {
     @Bean
     BuildSetsApi buildSetsApi(ApiClient apiClient) {
         return new BuildSetsApi(apiClient);
+    }
+
+    @Bean
+    BuildsApi buildsApi(ApiClient apiClient) {
+        return new BuildsApi(apiClient);
+    }
+
+    @Bean
+    BuildNumbersApi buildNumbersApi(ApiClient apiClient) {
+        return new BuildNumbersApi(apiClient);
+    }
+
+    @Bean
+    StatsApi statsApi(ApiClient apiClient) {
+        return new StatsApi(apiClient);
+    }
+
+    @Bean
+    SearchDataApi searchDataApi(ApiClient apiClient) {
+        return new SearchDataApi(apiClient);
     }
 }
