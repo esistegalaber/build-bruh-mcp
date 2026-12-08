@@ -12,6 +12,11 @@ at `/mcp`, statelessly (no session), and calls the Build Bruh API with the token
 | `current_deployment` | What is deployed on a server now: its latest deployment, with the deployed builds and its `data` |
 | `search_deployments` | The Team's deployments, newest first, one page at a time; filter by server and by the deployment's `data` |
 | `list_servers` | The Team's servers: name, nickname, description |
+| `list_build_sets` | All build sets of the Team with their templates (the rules, not the builds they select) |
+| `list_build_set_names` | Just the names of the Team's build sets |
+| `get_build_set` | One build set's templates by name |
+| `resolve_build_set` | The builds a named build set selects right now, one per project |
+| `preview_build_templates` | The builds ad-hoc templates would select now, like `resolve_build_set` for a set that doesn't exist; saves nothing |
 
 Every tool is read-only and returns the API's JSON as text.
 

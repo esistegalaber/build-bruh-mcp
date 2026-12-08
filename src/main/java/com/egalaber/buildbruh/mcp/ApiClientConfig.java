@@ -1,5 +1,6 @@
 package com.egalaber.buildbruh.mcp;
 
+import com.egalaber.buildbruh.mcp.api.BuildSetsApi;
 import com.egalaber.buildbruh.mcp.api.DeploymentsApi;
 import com.egalaber.buildbruh.mcp.api.ProjectsApi;
 import com.egalaber.buildbruh.mcp.api.ServersApi;
@@ -59,5 +60,10 @@ public class ApiClientConfig {
     @Bean
     ServersApi serversApi(ApiClient apiClient) {
         return new ServersApi(apiClient);
+    }
+
+    @Bean
+    BuildSetsApi buildSetsApi(ApiClient apiClient) {
+        return new BuildSetsApi(apiClient);
     }
 }
