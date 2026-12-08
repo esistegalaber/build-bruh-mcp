@@ -1,0 +1,16 @@
+# CLAUDE.md
+
+Spring Boot 4.2 (Java 25) MCP server for the Build Bruh API, on Spring AI 2.1 (`STATELESS` protocol, WebMVC, endpoint `/mcp`). Tests are Spock specs (Groovy). Build, test, run and connect a client: see `README.md`.
+
+Package `com.egalaber.buildbruh.mcp`: `TeamTokenFilter` (the 401 on `/mcp`), `ForwardAuthorizationInterceptor` + `ApiClientConfig` (the API client), `ProjectTools` (`@McpTool` methods), `ApiToolResults` (maps API outcomes to tool results).
+
+## Gotchas
+
+- **The API client is generated, never committed.** `src/main/resources/openapi/build-bruh-api.yaml` is a copy of the API's contract: never edit it by hand, refresh it after a contract change merges in build-bruh-api (README). openapi-generator (`java`, `restclient`, `useSpringBoot4`, `useJackson3`) writes the client and models (`com.egalaber.buildbruh.mcp.api`) into `target/generated-sources` at `generate-sources`. The generator makes classes, not records.
+- **The token travels on the request thread.** `ForwardAuthorizationInterceptor` reads the `Authorization` header of the current servlet request via `RequestContextHolder`, which only works because a SYNC tool runs on that thread. Don't move a tool's API call to another thread (an executor, a reactive chain). Without a request or header the call fails rather than leaves bare.
+- **Never log the token.** No log line, exception message or tool result may carry the `Authorization` header; `TokenNeverLoggedSpec` checks it with DEBUG on. The filter only checks the format: whether a token is known is the API's answer.
+- **No `WWW-Authenticate` on the 401:** MCP clients take it as the start of OAuth discovery, and there is no OAuth.
+- **Every tool wraps its API call in `ApiToolResults.call`** and returns the API's JSON as it came (the `WithResponseSpec` method of the generated API with `body(String.class)`), so errors are tool errors (`isError`), never data. Nothing is retried: the API client is Apache HttpClient with automatic retries off, because the JDK's client re-sends a GET after a reset.
+- **`bruh.api-url` is required** (`BruhProperties` refuses to start without it, naming `BRUH_API_URL`).
+- **Specs boot the server on a random port** and talk to it with the MCP Java SDK client; the API is one WireMock server for the whole test JVM (`MockApi`).
+- **Run `./mvnw spotless:apply` before committing Java or Groovy changes.** `verify` fails on unformatted files, and on wildcard imports in Java, which `spotless:apply` can't fix: replace them by hand.

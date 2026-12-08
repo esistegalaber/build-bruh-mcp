@@ -1,0 +1,80 @@
+# build-bruh-mcp
+
+An [MCP](https://modelcontextprotocol.io) server for [Build Bruh](https://github.com/esistegalaber/build-bruh-api): it
+lets an AI assistant look things up in a Build Bruh instance, with a Team's token. It speaks MCP over Streamable HTTP
+at `/mcp`, statelessly (no session), and calls the Build Bruh API with the token its client sends.
+
+**Tools:**
+
+| Tool | What it returns |
+|---|---|
+| `list_projects` | All projects of the Team with their branches, inactive ones included |
+
+Every tool is read-only and returns the API's JSON as text.
+
+## Tech stack
+
+Spring Boot 4.2 (Java 25), Spring AI 2.1 (MCP server, `STATELESS` protocol, WebMVC), a client generated from the API's
+contract by openapi-generator. Tests are Spock specs (Groovy).
+
+## Configuration
+
+| Variable | Property | What | Default |
+|---|---|---|---|
+| `BRUH_API_URL` | `bruh.api-url` | Root URL of the Build Bruh API, e.g. `http://localhost:8080` | none, required: without it the server doesn't start and says so |
+| `SERVER_PORT` | `server.port` | Port of this server | `8080` |
+
+The API is called with 5 s to connect and 30 s to answer, and nothing is retried.
+
+## Build and test
+
+JDK 25 is needed (`.sdkmanrc`: `sdk env`). The specs need no Docker and no database: the server boots on a random port
+and a WireMock stub plays the API.
+
+```shell
+./mvnw verify     # generates the client, runs the specs, checks the formatting, writes target/site/jacoco
+```
+
+## Run
+
+```shell
+BRUH_API_URL=http://localhost:8080 SERVER_PORT=8081 ./mvnw spring-boot:run
+```
+
+The API's default port is 8080 too, so give the MCP server another one when both run locally. Health:
+`GET /actuator/health` (open, like everything outside `/mcp`).
+
+## Connect a client
+
+Create a Team token on the Tokens page of the Build Bruh UI (signed in as a member of the Team); the secret is shown once.
+Then point an MCP client at `/mcp` and send the token as `Authorization: Bearer bruh_...`. For Claude Code:
+
+```shell
+claude mcp add --transport http build-bruh http://localhost:8081/mcp --header "Authorization: Bearer $BRUH_TOKEN"
+```
+
+- **No token, or one that isn't `bruh_` plus 43 base64url characters:** `401`, and the API isn't called. There is no
+  `WWW-Authenticate` header, because there is no OAuth.
+- **A token the API doesn't know or has revoked:** the tool returns an error with the API's message.
+- **Other errors:** a `4xx` of the API becomes a tool error with its message; a `5xx` or a connection failure
+  `Build Bruh API unavailable: ...`.
+- The token is forwarded to the API as it came and is never logged.
+
+## The API contract copy
+
+`src/main/resources/openapi/build-bruh-api.yaml` is a copy of the API's contract (`build-bruh-api/src/main/resources/openapi/build-bruh-api.yaml`).
+The client and its models are generated from it into `target/generated-sources` on every build; nothing generated is
+committed. Never edit the copy by hand. After a contract change merges in build-bruh-api, refresh it:
+
+```shell
+cp ../build-bruh-api/src/main/resources/openapi/build-bruh-api.yaml src/main/resources/openapi/
+./mvnw verify
+```
+
+## Formatting
+
+`./mvnw spotless:apply` formats the Java (palantir-java-format) and the Groovy specs; `verify` fails on unformatted files.
+
+## License
+
+AGPL-3.0-only, see `LICENSE`.

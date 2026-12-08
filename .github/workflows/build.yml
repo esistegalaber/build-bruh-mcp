@@ -1,0 +1,42 @@
+name: Build 'n Sonar
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    types: [ opened, synchronize, reopened ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run per ref at a time. On PRs, a new push cancels the running one: its result would be replaced anyway.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The specs need no Docker: the server boots in the test JVM and the API is a WireMock stub.
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: maven
+      # Without Sonar: Dependabot runs get no Actions secrets (SONAR_TOKEN would be empty), and SonarCloud's
+      # free plan covers public repos only, so a private repo skips it
+      - name: Build (Dependabot and private repo, without Sonar)
+        if: github.actor == 'dependabot[bot]' || github.event.repository.private
+        run: ./mvnw -B verify
+      - name: Build and SonarLyze
+        if: github.actor != 'dependabot[bot]' && !github.event.repository.private
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Gets PR information for Sonar
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: ./mvnw -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
