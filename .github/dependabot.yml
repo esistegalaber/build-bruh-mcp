@@ -38,3 +38,18 @@ updates:
         update-types:
           - minor
           - patch
+
+  # The base images in the Dockerfile, pinned by digest: Dependabot updates the tag and the digest.
+  # A bump is built and scanned at the next release run (release.yml), not in its PR.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    # A new release waits a week before it is proposed (zizmor's dependabot-cooldown)
+    cooldown:
+      default-days: 7
+    groups:
+      docker-minor-and-patch:
+        update-types:
+          - minor
+          - patch

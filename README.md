@@ -57,6 +57,43 @@ BRUH_API_URL=http://localhost:8080 SERVER_PORT=8081 ./mvnw spring-boot:run
 The API's default port is 8080 too, so give the MCP server another one when both run locally. Health:
 `GET /actuator/health` (open, like everything outside `/mcp`).
 
+## Run as Docker service
+
+Published images are on GHCR, public, no login needed:
+
+```shell
+docker pull ghcr.io/esistegalaber/build-bruh-mcp:latest   # the newest release (also X.Y.Z and X.Y)
+docker pull ghcr.io/esistegalaber/build-bruh-mcp:main     # the last hand-started run on main (also sha-<7>)
+```
+
+Images are published by `release.yml` for release tags (`X.Y.Z`, `X.Y` and `latest`) and by a run started by hand
+on `main` (`gh workflow run release.yml -R esistegalaber/build-bruh-mcp`: `main` and `sha-<7>`). Pushes to `main` and
+PRs run the checks only and publish nothing. An image is built only after every check of the run passed (specs, the
+security scan) and its Trivy scan passed, and it packs the jar that run tested; a tag's jar carries `X.Y.Z`. The images
+are amd64 only.
+
+```shell
+docker run -d --read-only --tmpfs /tmp -p 8090:8080 \
+  -e BRUH_API_URL=http://<api-host>:8080 \
+  ghcr.io/esistegalaber/build-bruh-mcp:latest
+```
+
+The image contains no API address: pass it with `BRUH_API_URL`, without it the server doesn't start. It runs as a
+non-root user (`65532`) on a distroless Java 25 base without a shell, and works with a read-only root filesystem when
+`/tmp` is writable (`--tmpfs /tmp`). JVM memory follows the container's limit (`-XX:MaxRAMPercentage=75`); override it
+with `-e JAVA_TOOL_OPTIONS=...`. The workspace's `docker compose up -d` runs it next to the API and the UI as the
+service `mcp`, on `http://localhost:8090/mcp` (`MCP_TAG` picks the image, `MCP_PORT` the host port).
+
+### Local image from your own build
+
+The one Dockerfile packs `target/build-bruh-mcp-*.jar` and compiles nothing, so build the jar first
+(`.dockerignore` lets only the jar into the build context). The image is for your machine's architecture, tagged
+`ghcr.io/esistegalaber/build-bruh-mcp:local`, which the workspace's `compose.local.yaml` runs:
+
+```shell
+./mvnw package -DskipTests && docker build -t ghcr.io/esistegalaber/build-bruh-mcp:local .
+```
+
 ## Connect a client
 
 Create a Team token on the Tokens page of the Build Bruh UI (signed in as a member of the Team); the secret is shown once.
@@ -111,7 +148,7 @@ Every push and PR runs three checks in CI. Semgrep and gitleaks run in the `secu
 | gitleaks | the commits of the run: a push's `before..after`, a PR's base to head, `origin/main` on a new branch | any secret |
 | Trivy `fs` | the Maven dependencies in `pom.xml` | a HIGH or CRITICAL finding that has a fix |
 
-The MCP server has no image, so Trivy `fs` is the only dependency scan. Dependabot proposes updates for GitHub Actions and Maven dependencies.
+The Image stage's Trivy scan (`release.yml`: release tags and hand-started runs on `main`) covers the base image's OS packages. Dependabot proposes updates for GitHub Actions, Maven dependencies and the Docker base images.
 
 A false positive is suppressed only through the tool's ignore file in the repo root (`.semgrepignore`, `.gitleaksignore`, `.trivyignore`), and every entry carries a comment that says why. Run a check locally with its Docker image, for example `docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo`.
 
@@ -121,9 +158,11 @@ CI is built from the shared stages of [build-bruh-workflows](https://github.com/
 
 | Workflow | Runs on | What |
 |---|---|---|
-| `check.yml` | pushes to `main`, PRs (and callable by another workflow) | `build`: the Maven build (`./mvnw -B verify`), Dependency scan, Coverage gate, the coverage summary and report; `security`: the Security stage; `workflow-lint`: the Workflow lint stage |
+| `check.yml` | pushes to `main`, PRs (and called by `release.yml`) | `build`: the Maven build (`./mvnw -B verify`, uploads the jar as `app-jar`), Dependency scan, Coverage gate, the coverage summary and report; `security`: the Security stage; `workflow-lint`: the Workflow lint stage |
+| `release.yml` | `vX.Y.Z` tags, hand-started runs on `main` | `check.yml`, then the Image stage with `publish: true`, which packs the jar that run tested (see [Run as Docker service](#run-as-docker-service)) |
+| `ghcr-cleanup.yml` | weekly, by hand | the Image cleanup stage |
 
-A new push to a PR cancels its running `check.yml`. The MCP server has no image yet, so no workflow builds or publishes one.
+A new push to a PR cancels its running `check.yml`. There is no image smoke test in CI. Only `release.yml` holds `packages: write`.
 
 ## Formatting
 

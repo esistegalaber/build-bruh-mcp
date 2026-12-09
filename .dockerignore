@@ -1,0 +1,3 @@
+# Only the built jar goes into the build context (./mvnw package, or the app-jar artifact in CI)
+*
+!target/build-bruh-mcp-*.jar
