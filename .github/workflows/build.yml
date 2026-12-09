@@ -16,15 +16,18 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The specs need no Docker: the server boots in the test JVM and the API is a WireMock stub. The dependency scan
-  # (Trivy) runs last, after a successful verify. Pushes to main, PRs and hand-started runs run this job and the
+  # The specs need no Docker: the server boots in the test JVM and the API is a WireMock stub. The coverage report
+  # and gate follow verify; the dependency scan (Trivy) runs last. Pushes to main, PRs and hand-started runs run this job and the
   # security job.
   build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
+      # The whole history: the coverage gate diffs against a commit that may be far back
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - name: Set up JDK 25
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -33,6 +36,72 @@ jobs:
           cache: maven
       - name: Build
         run: ./mvnw -B verify
+      # Total line and branch coverage of the hand-written code (the generated client is excluded from the report in
+      # the pom), from the totals JaCoCo wrote to jacoco.xml. Every run shows it, also when a later step fails.
+      # python3 is preinstalled on ubuntu-latest.
+      - name: Show the coverage in the run summary
+        if: ${{ !cancelled() }}
+        run: |
+          report=target/site/jacoco/jacoco.xml
+          if [ ! -f "$report" ]; then
+            echo "No coverage report: $report was not written"
+            exit 0
+          fi
+          python3 - "$report" "$GITHUB_REPOSITORY" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          totals = {c.get("type"): c for c in ET.parse(sys.argv[1]).getroot().findall("counter")}
+
+          def percent(kind):
+              c = totals.get(kind)
+              if c is None:
+                  return "n/a"
+              covered, missed = int(c.get("covered")), int(c.get("missed"))
+              return "n/a" if covered + missed == 0 else f"{100 * covered / (covered + missed):.1f}%"
+
+          print("### Coverage")
+          print()
+          print("| Repo | Line | Branch |")
+          print("|---|---|---|")
+          print(f"| {sys.argv[2]} | {percent('LINE')} | {percent('BRANCH')} |")
+          PY
+      # The HTML report, which opens in a browser (index.html), with jacoco.xml
+      - name: Upload the coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: target/site/jacoco/
+          retention-days: 30
+          if-no-files-found: ignore
+      # Fails when under 80% of the changed lines in src/main/java are covered by the specs (the JaCoCo report that
+      # verify wrote). The changed lines are those of the range the run covers: a push's before..after, origin/main on
+      # a new branch or when before is all zeros (or unknown), a PR's base..head. Only lines JaCoCo measures count, so
+      # specs, resources, the pom and generated sources don't, and a change with no such line passes. The report goes
+      # to the run's summary page, pass or fail. Hand-started runs skip the gate. pipx is preinstalled on
+      # ubuntu-latest; diff-cover is pinned, and Dependabot doesn't update this, so bump it by hand.
+      - name: Check the coverage of the changed lines
+        if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT_NAME" = pull_request ]; then
+            ref="$PR_BASE"
+          elif [[ "$BEFORE" =~ ^0+$ ]] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            ref=origin/main
+          else
+            ref="$BEFORE"
+          fi
+          echo "Comparing with $ref"
+          status=0
+          pipx run --spec diff-cover==12.0.0 diff-cover target/site/jacoco/jacoco.xml \
+            --src-roots src/main/java --compare-branch "$ref" --fail-under 80 \
+            --format "markdown:$RUNNER_TEMP/diff-cover.md" || status=$?
+          if [ -f "$RUNNER_TEMP/diff-cover.md" ]; then cat "$RUNNER_TEMP/diff-cover.md" >> "$GITHUB_STEP_SUMMARY"; fi
+          exit "$status"
       # The Maven dependencies (pom.xml), scanned after a successful verify so that Trivy reads the parents, BOMs and
       # dependencies from ~/.m2, which the build filled, and doesn't ask Maven Central (it answered 429 in
       # build-bruh-api). Fails on a HIGH or CRITICAL finding that has a fix. target/ is skipped. The MCP server has no
