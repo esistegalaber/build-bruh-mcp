@@ -32,12 +32,6 @@
         <openapi-generator.version>7.28.0</openapi-generator.version>
         <spotless.version>3.12.0</spotless.version>
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
-        <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
-
-        <sonar.projectKey>esistegalaber_build-bruh-mcp</sonar.projectKey>
-        <sonar.organization>esistegalaber</sonar.organization>
-        <sonar.host.url>https://sonarcloud.io</sonar.host.url>
-        <sonar.coverage.jacoco.xmlReportPaths>${project.build.directory}/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
     </properties>
 
     <dependencyManagement>
@@ -213,6 +207,13 @@
                         <goals>
                             <goal>report</goal>
                         </goals>
+                        <configuration>
+                            <!-- The generated API client (generated into target/) has no hand-written code, so the
+                                 totals and the HTML report cover the hand-written code only. -->
+                            <excludes>
+                                <exclude>com/egalaber/buildbruh/mcp/api/**</exclude>
+                            </excludes>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>

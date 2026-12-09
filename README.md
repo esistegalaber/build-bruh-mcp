@@ -84,6 +84,37 @@ cp ../build-bruh-api/src/main/resources/openapi/build-bruh-api.yaml src/main/res
 ./mvnw verify
 ```
 
+## Coverage
+
+`./mvnw verify` writes the JaCoCo report to `target/site/jacoco/` (`jacoco.xml` and HTML; open `index.html`). The generated API client (`com.egalaber.buildbruh.mcp.api`) is excluded from it, so the totals cover the hand-written code only. Every run of the `build` job shows the total line and branch coverage as a table on its summary page and uploads the HTML report as the artifact `coverage-report` (kept 30 days).
+
+### Coverage gate
+
+On every push and PR, the `build` job also runs [diff-cover](https://github.com/Bachmann1234/diff_cover) on `jacoco.xml` and fails when **less than 80% of the changed lines** in `src/main/java` are covered. Only lines JaCoCo measures count: specs, resources, the pom and generated sources don't, and a change without such lines passes. The changed lines are those of the range the run covers: a push's `before..after`, `origin/main` on a new branch or when `before` is all zeros, a PR's base to head. Hand-started runs skip the gate (they still show the report). The figure and each file's uncovered lines are on the run's summary page, pass or fail.
+
+Run it locally after `./mvnw verify`, with your changes committed (it compares the commits against the ref):
+
+```shell
+pipx run --spec diff-cover==12.0.0 diff-cover target/site/jacoco/jacoco.xml \
+  --src-roots src/main/java --compare-branch origin/main --fail-under 80
+```
+
+The version is pinned in `build.yml`; Dependabot doesn't update it, so bump it by hand (here too).
+
+## Security checks
+
+Every push and PR runs three checks in CI. Semgrep and gitleaks run in the `security` job of `build.yml`; Trivy `fs` runs in the `build` job, after a successful `./mvnw -B verify`, so it resolves the pom's parents, BOMs and dependencies from the local Maven repository (`~/.m2`) that the build filled and doesn't ask Maven Central (which rate-limits with a 429):
+
+| Check | What | Fails the run on |
+|---|---|---|
+| Semgrep CE | the code in `src/main` (free rules `p/default` and `p/java`) | a finding of severity ERROR |
+| gitleaks | the commits of the run: a push's `before..after`, a PR's base to head, `origin/main` on a new branch; the checkout on hand-started runs | any secret |
+| Trivy `fs` | the Maven dependencies in `pom.xml` | a HIGH or CRITICAL finding that has a fix |
+
+The MCP server has no image, so Trivy `fs` is the only dependency scan. Dependabot proposes updates for GitHub Actions and Maven dependencies.
+
+A false positive is suppressed only through the tool's ignore file in the repo root (`.semgrepignore`, `.gitleaksignore`, `.trivyignore`), and every entry carries a comment that says why. Run a check locally with its Docker image, for example `docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo`.
+
 ## Formatting
 
 `./mvnw spotless:apply` formats the Java (palantir-java-format) and the Groovy specs; `verify` fails on unformatted files.
