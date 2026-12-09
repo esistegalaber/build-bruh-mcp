@@ -1,0 +1,100 @@
+# The checks, on the shared stages of esistegalaber/build-bruh-workflows (pinned to a release by its commit SHA;
+# Dependabot bumps the pin). Runs on pushes to main and PRs, and can be called by a release workflow before an image
+# is built. Local steps only this repo needs: the coverage summary and the HTML coverage report.
+name: Check
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    types: [ opened, synchronize, reopened ]
+  workflow_call:
+
+permissions: {}
+
+# One run per ref at a time. On PRs, a new push cancels the running one: its result would be replaced anyway. On main,
+# runs queue. In a called workflow github.workflow is the caller's, so the group is named here.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The specs need no Docker: the server boots in the test JVM and the API is a WireMock stub. No packages-token: the
+  # build has no GitHub Packages dependency.
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # The whole history: the coverage gate diffs against a commit that may be far back
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # ./mvnw -B verify
+      - uses: esistegalaber/build-bruh-workflows/.github/actions/maven-build@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
+      # After a successful build, so Trivy reads the parents, BOMs and dependencies from ~/.m2, which the build filled.
+      # The MCP server has no image, so this is the only dependency scan.
+      - uses: esistegalaber/build-bruh-workflows/.github/actions/dependency-scan@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
+        with:
+          skip-dirs: target
+      # Fails when under 80% of the changed lines in src/main/java are covered by the specs
+      - uses: esistegalaber/build-bruh-workflows/.github/actions/coverage-gate@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
+        with:
+          report: target/site/jacoco/jacoco.xml
+          src-roots: src/main/java
+      # Total line and branch coverage of the hand-written code (the generated client is excluded from the report in
+      # the pom), from the totals JaCoCo wrote to jacoco.xml. Every run shows it, also when a later step fails.
+      # python3 is preinstalled on ubuntu-latest.
+      - name: Show the coverage in the run summary
+        if: ${{ !cancelled() }}
+        run: |
+          report=target/site/jacoco/jacoco.xml
+          if [ ! -f "$report" ]; then
+            echo "No coverage report: $report was not written"
+            exit 0
+          fi
+          python3 - "$report" "$GITHUB_REPOSITORY" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          totals = {c.get("type"): c for c in ET.parse(sys.argv[1]).getroot().findall("counter")}
+
+          def percent(kind):
+              c = totals.get(kind)
+              if c is None:
+                  return "n/a"
+              covered, missed = int(c.get("covered")), int(c.get("missed"))
+              return "n/a" if covered + missed == 0 else f"{100 * covered / (covered + missed):.1f}%"
+
+          print("### Coverage")
+          print()
+          print("| Repo | Line | Branch |")
+          print("|---|---|---|")
+          print(f"| {sys.argv[2]} | {percent('LINE')} | {percent('BRANCH')} |")
+          PY
+      # The HTML report, which opens in a browser (index.html), with jacoco.xml
+      - name: Upload the coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: target/site/jacoco/
+          retention-days: 30
+          if-no-files-found: ignore
+
+  # Semgrep on src/main and gitleaks on the commits of the run. A suppression goes only into the tool's ignore file
+  # (.semgrepignore, .gitleaksignore, .trivyignore), each entry with a comment that says why.
+  security:
+    permissions:
+      contents: read
+    uses: esistegalaber/build-bruh-workflows/.github/workflows/security.yml@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
+    with:
+      semgrep-config: p/default p/java
+      semgrep-paths: src/main
+
+  workflow-lint:
+    permissions:
+      contents: read
+    uses: esistegalaber/build-bruh-workflows/.github/workflows/workflow-lint.yml@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
