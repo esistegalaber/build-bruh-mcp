@@ -1,0 +1,38 @@
+# Publishes the image: on a release tag vX.Y.Z (X.Y.Z, X.Y and latest) and on a run started by hand on main
+# (main and sha-<7>): gh workflow run release.yml -R esistegalaber/build-bruh-mcp
+# check.yml runs first, then the Image stage packs the jar that run tested. Only this workflow holds packages: write.
+# The jar's version on a tag is the tag's X.Y.Z (the Maven build stage passes it), so the tested jar already carries it.
+name: Release
+
+on:
+  push:
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions: {}
+
+# One release run per ref at a time, never cancelled: a half-finished publish must not be cut off. Named apart from
+# check.yml's group, because in a called workflow github.workflow is the caller's and a shared group would deadlock.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/check.yml
+
+  # Only after every check job passed, the security scan included. A hand-started run on another branch publishes nothing.
+  image:
+    needs: [ check ]
+    if: ${{ startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+      packages: write
+    uses: esistegalaber/build-bruh-workflows/.github/workflows/image.yml@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
+    with:
+      artifact: app-jar
+      artifact-path: target
+      description: "Build Bruh MCP server: lets an AI assistant read a Team's data with its Team token"
+      publish: true

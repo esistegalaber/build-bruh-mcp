@@ -1,0 +1,19 @@
+# Deletes images from ghcr.io/esistegalaber/build-bruh-mcp that are no longer needed, weekly and by hand: untagged
+# images (leftovers) and all but the 20 newest sha-<7> images of main. Release tags (X.Y.Z, X.Y, latest) and main are
+# never deleted. The stage is esistegalaber/build-bruh-workflows' Image cleanup.
+name: Clean up images
+
+on:
+  schedule:
+    - cron: '30 4 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  cleanup:
+    permissions:
+      packages: write
+    uses: esistegalaber/build-bruh-workflows/.github/workflows/image-cleanup.yml@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
+    with:
+      package: build-bruh-mcp

@@ -32,10 +32,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # ./mvnw -B verify
+      # ./mvnw -B verify; uploads the jar as app-jar for release.yml's image
       - uses: esistegalaber/build-bruh-workflows/.github/actions/maven-build@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
+        with:
+          artifact: app-jar
       # After a successful build, so Trivy reads the parents, BOMs and dependencies from ~/.m2, which the build filled.
-      # The MCP server has no image, so this is the only dependency scan.
       - uses: esistegalaber/build-bruh-workflows/.github/actions/dependency-scan@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
         with:
           skip-dirs: target
