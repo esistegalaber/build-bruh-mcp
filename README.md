@@ -84,6 +84,20 @@ cp ../build-bruh-api/src/main/resources/openapi/build-bruh-api.yaml src/main/res
 ./mvnw verify
 ```
 
+## Security checks
+
+Every push and PR runs three checks in CI. Semgrep and gitleaks run in the `security` job of `build.yml`; Trivy `fs` runs in the `build` job, after a successful `./mvnw -B verify`, so it resolves the pom's parents, BOMs and dependencies from the local Maven repository (`~/.m2`) that the build filled and doesn't ask Maven Central (which rate-limits with a 429):
+
+| Check | What | Fails the run on |
+|---|---|---|
+| Semgrep CE | the code in `src/main` (free rules `p/default` and `p/java`) | a finding of severity ERROR |
+| gitleaks | the commits of the run: a push's `before..after`, a PR's base to head, `origin/main` on a new branch; the checkout on hand-started runs | any secret |
+| Trivy `fs` | the Maven dependencies in `pom.xml` | a HIGH or CRITICAL finding that has a fix |
+
+The MCP server has no image, so Trivy `fs` is the only dependency scan. Dependabot proposes updates for GitHub Actions and Maven dependencies.
+
+A false positive is suppressed only through the tool's ignore file in the repo root (`.semgrepignore`, `.gitleaksignore`, `.trivyignore`), and every entry carries a comment that says why. Run a check locally with its Docker image, for example `docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo`.
+
 ## Formatting
 
 `./mvnw spotless:apply` formats the Java (palantir-java-format) and the Groovy specs; `verify` fails on unformatted files.

@@ -1,4 +1,4 @@
-name: Build 'n Sonar
+name: Build
 
 on:
   push:
@@ -16,7 +16,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The specs need no Docker: the server boots in the test JVM and the API is a WireMock stub.
+  # The specs need no Docker: the server boots in the test JVM and the API is a WireMock stub. The dependency scan
+  # (Trivy) runs last, after a successful verify. Pushes to main, PRs and hand-started runs run this job and the
+  # security job.
   build:
     runs-on: ubuntu-latest
     permissions:
@@ -29,14 +31,80 @@ jobs:
           java-version: '25'
           distribution: 'temurin'
           cache: maven
-      # Without Sonar: Dependabot runs get no Actions secrets (SONAR_TOKEN would be empty), and SonarCloud's
-      # free plan covers public repos only, so a private repo skips it
-      - name: Build (Dependabot and private repo, without Sonar)
-        if: github.actor == 'dependabot[bot]' || github.event.repository.private
+      - name: Build
         run: ./mvnw -B verify
-      - name: Build and SonarLyze
-        if: github.actor != 'dependabot[bot]' && !github.event.repository.private
+      # The Maven dependencies (pom.xml), scanned after a successful verify so that Trivy reads the parents, BOMs and
+      # dependencies from ~/.m2, which the build filled, and doesn't ask Maven Central (it answered 429 in
+      # build-bruh-api). Fails on a HIGH or CRITICAL finding that has a fix. target/ is skipped. The MCP server has no
+      # image, so this is the only dependency scan.
+      - name: Scan the dependencies with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          skip-dirs: target
+          # The action's default Trivy (v0.70.0) failed to install in build-bruh-api; Dependabot doesn't update this, so
+          # bump it by hand (the same version as build-bruh-api)
+          version: v0.76.2
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+  # Code and history checked for security problems, on every trigger (the dependencies are scanned in the build job).
+  # Each step runs even when an earlier one failed, so a run shows every finding. A suppression goes only into the
+  # tool's ignore file (.semgrepignore, .gitleaksignore, .trivyignore), each entry with a comment that says why.
+  # Needs no secrets, so Dependabot runs get it too.
+  security:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # The whole history: gitleaks scans a range of commits
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # Semgrep CE with the free registry rules for Java and the defaults, on the production code only (src/main: the
+      # Groovy specs and the client generated into target/ are left out). Fails on any ERROR (high severity) finding.
+      # Pinned by digest; Dependabot doesn't update this, so bump it by hand.
+      - name: Scan the code with Semgrep
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src \
+            semgrep/semgrep:1.188.0@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8 \
+            semgrep scan --metrics=off --config p/default --config p/java --error --severity ERROR src/main
+      # The range the run covers: a push's before..after, origin/main on a new branch or when before is all zeros (or
+      # unknown), a PR's base..head. Hand-started runs scan the checkout. Any secret fails the run.
+      # The binary is pinned by version and checksum; Dependabot doesn't update this, so bump both by hand.
+      - name: Scan for secrets with gitleaks
+        if: ${{ !cancelled() }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Gets PR information for Sonar
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        run: ./mvnw -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          version=8.30.1
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v$version/gitleaks_${version}_linux_x64.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          if [ "$EVENT_NAME" = pull_request ]; then
+            range="$PR_BASE..$PR_HEAD"
+          elif [ "$EVENT_NAME" = push ] && [[ "$REF" == refs/heads/* ]]; then
+            if [[ "$BEFORE" =~ ^0+$ ]] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              range="origin/main..$AFTER"
+            else
+              range="$BEFORE..$AFTER"
+            fi
+          else
+            range=""
+          fi
+          if [ -n "$range" ]; then
+            echo "Scanning the commits $range"
+            "$RUNNER_TEMP/gitleaks" git --no-banner --redact --verbose --log-opts="$range" .
+          else
+            echo "Scanning the checkout"
+            "$RUNNER_TEMP/gitleaks" dir --no-banner --redact --verbose .
+          fi
