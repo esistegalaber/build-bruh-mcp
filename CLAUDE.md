@@ -2,7 +2,7 @@
 
 Spring Boot 4.2 (Java 25) MCP server for the Build Bruh API, on Spring AI 2.1 (`STATELESS` protocol, WebMVC, endpoint `/mcp`). Tests are Spock specs (Groovy). Build, test, run and connect a client: see `README.md`.
 
-Package `com.egalaber.buildbruh.mcp`: `TeamTokenFilter` (the 401 on `/mcp`), `ForwardAuthorizationInterceptor` + `ApiClientConfig` (the API client), `ProjectTools`, `DeploymentTools`, `BuildSetTools`, `BuildTools` (`@McpTool` methods), `ApiToolResults` (maps API outcomes to tool results).
+Package `com.egalaber.buildbruh.mcp`: `TeamTokenFilter` (the 401 on `/mcp`), `ForwardAuthorizationInterceptor` + `ApiClientConfig` (the API client), `ProjectTools`, `DeploymentTools`, `BuildSetTools`, `BuildTools` (`@McpTool` methods), `PipelinePrompts` (the `@McpPrompt` `setup_pipeline`, text in `src/main/resources/prompts/setup-pipeline.md`), `ApiToolResults` (maps API outcomes to tool results).
 
 ## Gotchas
 
@@ -11,6 +11,7 @@ Package `com.egalaber.buildbruh.mcp`: `TeamTokenFilter` (the 401 on `/mcp`), `Fo
 - **Never log the token.** No log line, exception message or tool result may carry the `Authorization` header; `TokenNeverLoggedSpec` checks it with DEBUG on. The filter only checks the format: whether a token is known is the API's answer.
 - **No `WWW-Authenticate` on the 401:** MCP clients take it as the start of OAuth discovery, and there is no OAuth.
 - **Every tool wraps its API call in `ApiToolResults.call`** and returns the API's JSON as it came (the `WithResponseSpec` method of the generated API with `body(String.class)`), so errors are tool errors (`isError`), never data. Nothing is retried: the API client is Apache HttpClient with automatic retries off, because the JDK's client re-sends a GET after a reset.
+- **The `setup_pipeline` template restates `bruh` commands.** `src/main/resources/prompts/setup-pipeline.md` mirrors `build-bruh-cli/README.md`; no test sees a CLI change, so update the template when a command, flag or variable it names changes. The prompt is static and calls no API.
 - **`bruh.api-url` is required** (`BruhProperties` refuses to start without it, naming `BRUH_API_URL`).
 - **Specs boot the server on a random port** and talk to it with the MCP Java SDK client; the API is one WireMock server for the whole test JVM (`MockApi`).
 - **Suppress a false positive only in the tool's ignore file** (`.semgrepignore`, `.gitleaksignore`, `.trivyignore`), each entry with a comment that says why. CI's `security` job (a shared stage) runs Semgrep and gitleaks, the `build` job Trivy `fs` after `verify` (README, "Security checks").

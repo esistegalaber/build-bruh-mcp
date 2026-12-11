@@ -25,6 +25,14 @@ at `/mcp`, statelessly (no session), and calls the Build Bruh API with the token
 
 Every tool is read-only and returns the API's JSON as text.
 
+## Prompts
+
+| Prompt | Arguments | What |
+|---|---|---|
+| `setup_pipeline` | `project`, `ci` (both optional) | Guides the assistant through setting up a CI pipeline with the `bruh` command-line client: install, `BRUH_URL` and `BRUH_TOKEN` (a CI secret), registering builds, merging data, recording deployments, exit codes. The assistant looks up the Team's real project, server and build set names with the tools above, and asks which CI system you use when `ci` is missing |
+
+In Claude Code, pick it as `/mcp__build-bruh__setup_pipeline` (the server name from `claude mcp add`, see "Connect a client"), optionally with the arguments. The prompt is static text from `src/main/resources/prompts/setup-pipeline.md`; it calls no API. The text restates the commands of [build-bruh-cli](https://github.com/esistegalaber/build-bruh-cli): update it when one of them changes.
+
 ## Tech stack
 
 Spring Boot 4.2 (Java 25), Spring AI 2.1 (MCP server, `STATELESS` protocol, WebMVC), a client generated from the API's
