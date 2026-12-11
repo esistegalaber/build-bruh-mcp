@@ -1,7 +1,7 @@
 package com.egalaber.buildbruh.mcp;
 
-import com.egalaber.buildbruh.mcp.api.BuildSetsApi;
-import com.egalaber.buildbruh.mcp.api.model.IBuildTemplate;
+import com.egalaber.buildbruh.client.BuildSetsApi;
+import com.egalaber.buildbruh.client.model.IBuildTemplate;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;

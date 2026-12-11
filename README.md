@@ -35,8 +35,8 @@ In Claude Code, pick it as `/mcp__build-bruh__setup_pipeline` (the server name f
 
 ## Tech stack
 
-Spring Boot 4.2 (Java 25), Spring AI 2.1 (MCP server, `STATELESS` protocol, WebMVC), a client generated from the API's
-contract by openapi-generator. Tests are Spock specs (Groovy).
+Spring Boot 4.2 (Java 25), Spring AI 2.1 (MCP server, `STATELESS` protocol, WebMVC), the API's Java client
+`com.egalaber.buildbruh:build-bruh-client` (released by build-bruh-contract). Tests are Spock specs (Groovy).
 
 ## Configuration
 
@@ -53,7 +53,7 @@ JDK 25 is needed (`.sdkmanrc`: `sdk env`). The specs need no Docker and no datab
 and a WireMock stub plays the API.
 
 ```shell
-./mvnw verify     # generates the client, runs the specs, checks the formatting, writes target/site/jacoco
+./mvnw verify     # runs the specs, checks the formatting, writes target/site/jacoco
 ```
 
 ## Run
@@ -118,24 +118,36 @@ claude mcp add --transport http build-bruh http://localhost:8081/mcp --header "A
   `Build Bruh API unavailable: ...`.
 - The token is forwarded to the API as it came and is never logged.
 
-## The API contract copy
+## The API client
 
-`src/main/resources/openapi/build-bruh-api.yaml` is a copy of the API's contract (`build-bruh-api/src/main/resources/openapi/build-bruh-api.yaml`).
-The client and its models are generated from it into `target/generated-sources` on every build; nothing generated is
-committed. Never edit the copy by hand. After a contract change merges in build-bruh-api, refresh it:
+The server calls the API with `com.egalaber.buildbruh:build-bruh-client` (packages `com.egalaber.buildbruh.client`, `.client.model`, `.client.invoker`), the Java client that build-bruh-contract releases with the contract. The pom pins it in one place, the property `build-bruh-client.version`; Dependabot ignores it, so a bump after a contract release is by hand. The client brings Spring Web, Jackson 3 and `jakarta.annotation-api` with the versions of this project's Spring Boot parent.
 
-```shell
-cp ../build-bruh-api/src/main/resources/openapi/build-bruh-api.yaml src/main/resources/openapi/
-./mvnw verify
+GitHub Packages needs a token even to read, so set it up once. A personal access token with `read:packages`, as a server with the id `github` in `~/.m2/settings.xml` (the id of the one repository in the pom, `https://maven.pkg.github.com/esistegalaber/build-bruh-contract`):
+
+```xml
+<settings>
+  <servers>
+    <server>
+      <id>github</id>
+      <username>YOUR_GITHUB_LOGIN</username>
+      <password>THE_TOKEN</password>
+    </server>
+  </servers>
+</settings>
 ```
+
+- **A local client:** run `./mvnw install` in build-bruh-contract, then build here with the same version from `~/.m2`, or with another one: `./mvnw verify -Dbuild-bruh-client.version=<version>`.
+- **A release candidate:** a PR that needs an unreleased contract sets the property to `X.Y.Z-rc.N` (an rc published by build-bruh-contract) and moves it to `X.Y.Z` before the merge.
+
+CI resolves the client with the repo secret `PACKAGES_TOKEN`, a classic PAT with `read:packages`: Maven packages are scoped to their own repo, so this repo's `GITHUB_TOKEN` can't read them. The Dockerfile only packs a built jar, so `docker build .` needs no credentials.
 
 ## Coverage
 
-`./mvnw verify` writes the JaCoCo report to `target/site/jacoco/` (`jacoco.xml` and HTML; open `index.html`). The generated API client (`com.egalaber.buildbruh.mcp.api`) is excluded from it, so the totals cover the hand-written code only. Every run of the `build` job in `check.yml` shows the total line and branch coverage as a table on its summary page and uploads the HTML report as the artifact `coverage-report` (kept 30 days); these two steps are local to this repo.
+`./mvnw verify` writes the JaCoCo report to `target/site/jacoco/` (`jacoco.xml` and HTML; open `index.html`). Every run of the `build` job in `check.yml` shows the total line and branch coverage as a table on its summary page and uploads the HTML report as the artifact `coverage-report` (kept 30 days); these two steps are local to this repo.
 
 ### Coverage gate
 
-On every push and PR, the `build` job also runs the Coverage gate stage, [diff-cover](https://github.com/Bachmann1234/diff_cover) on `jacoco.xml`, and fails when **less than 80% of the changed lines** in `src/main/java` are covered. Only lines JaCoCo measures count: specs, resources, the pom and generated sources don't, and a change without such lines passes. The changed lines are those of the range the run covers: a push's `before..after`, `origin/main` on a new branch or when `before` is all zeros, a PR's base to head. The figure and each file's uncovered lines are on the run's summary page, pass or fail.
+On every push and PR, the `build` job also runs the Coverage gate stage, [diff-cover](https://github.com/Bachmann1234/diff_cover) on `jacoco.xml`, and fails when **less than 80% of the changed lines** in `src/main/java` are covered. Only lines JaCoCo measures count: specs, resources and the pom don't, and a change without such lines passes. The changed lines are those of the range the run covers: a push's `before..after`, `origin/main` on a new branch or when `before` is all zeros, a PR's base to head. The figure and each file's uncovered lines are on the run's summary page, pass or fail.
 
 Run it locally after `./mvnw verify`, with your changes committed (it compares the commits against the ref):
 
@@ -163,6 +175,8 @@ A false positive is suppressed only through the tool's ignore file in the repo r
 ## CI
 
 CI is built from the shared stages of [build-bruh-workflows](https://github.com/esistegalaber/build-bruh-workflows) (its README lists each stage and its inputs), plus the coverage summary and the HTML coverage report, the two steps only this repo needs. Every stage only calls this repo's own commands, so each build, test and check also runs locally without that repo. The stages are pinned to a release by its full commit SHA (`# vX.Y.Z` names the version); Dependabot's `github-actions` updates bump the pin. Because that repo is private, the `github-actions` entry in `.github/dependabot.yml` reads it through a `git` registry, with the Dependabot secret `BUILD_BRUH_WORKFLOWS_TOKEN` (Settings → Secrets and variables → Dependabot; not an Actions secret): a fine-grained token with Contents read-only on build-bruh-workflows only. When it expires, Dependabot's `github_actions` run fails with "Either the repo doesn't exist, or Dependabot doesn't have access to it" and bumps nothing: create a new token with the same scope and replace the secret's value, then trigger the run (Insights → Dependency graph → Dependabot → Check for updates). Until then, bump the pin by hand as that README's "Moving to a new version" says. Tool versions (Trivy, gitleaks, Semgrep, actionlint, zizmor, diff-cover) are set only there.
+
+The build reads `build-bruh-client` from GitHub Packages with the Actions secret `PACKAGES_TOKEN` (`check.yml` takes it as an optional `workflow_call` secret; `release.yml` passes it on), and Dependabot's `maven` run with the Dependabot secret of the same name through the `github-packages` registry in `.github/dependabot.yml`: one classic PAT with `read:packages`, stored as both (Settings → Secrets and variables → Actions and Dependabot). Dependabot never proposes a client bump.
 
 | Workflow | Runs on | What |
 |---|---|---|

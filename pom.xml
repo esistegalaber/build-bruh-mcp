@@ -31,9 +31,11 @@
         <wiremock.version>3.13.2</wiremock.version>
         <gmavenplus.version>5.1.0</gmavenplus.version>
         <jacoco.version>0.8.16</jacoco.version>
-        <openapi-generator.version>7.28.0</openapi-generator.version>
         <spotless.version>3.12.0</spotless.version>
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
+        <!-- The released Java client of the API (build-bruh-contract), and the one place that names its version; a bump
+             is deliberate (Dependabot ignores it). -Dbuild-bruh-client.version=<v> builds against another one. -->
+        <build-bruh-client.version>1.0.0</build-bruh-client.version>
     </properties>
 
     <dependencyManagement>
@@ -61,6 +63,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <!-- The API's client and models, released by build-bruh-contract (GitHub Packages, see <repositories>) -->
+        <dependency>
+            <groupId>com.egalaber.buildbruh</groupId>
+            <artifactId>build-bruh-client</artifactId>
+            <version>${build-bruh-client.version}</version>
         </dependency>
         <!-- The API's HTTP client: unlike the JDK's, it can be told not to retry a failed request -->
         <dependency>
@@ -100,6 +108,21 @@
         </dependency>
     </dependencies>
 
+    <!-- GitHub Packages of build-bruh-contract: build-bruh-client. It needs a token even to read (server id github in
+         ~/.m2/settings.xml locally, see the README; the PACKAGES_TOKEN secret in CI). -->
+    <repositories>
+        <repository>
+            <id>github</id>
+            <url>https://maven.pkg.github.com/esistegalaber/build-bruh-contract</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
+
     <build>
         <plugins>
             <!-- Fails the build early with a clear message on a JDK older than java.version -->
@@ -119,50 +142,6 @@
                                     <message>Build Bruh MCP needs JDK ${java.version} or newer (see .sdkmanrc).</message>
                                 </requireJavaVersion>
                             </rules>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-
-            <!-- The API client and its models, generated from the contract copy into target/generated-sources -->
-            <plugin>
-                <groupId>org.openapitools</groupId>
-                <artifactId>openapi-generator-maven-plugin</artifactId>
-                <version>${openapi-generator.version}</version>
-                <executions>
-                    <execution>
-                        <id>api-client</id>
-                        <phase>generate-sources</phase>
-                        <goals>
-                            <goal>generate</goal>
-                        </goals>
-                        <configuration>
-                            <inputSpec>${project.basedir}/src/main/resources/openapi/build-bruh-api.yaml</inputSpec>
-                            <generatorName>java</generatorName>
-                            <library>restclient</library>
-                            <output>${project.build.directory}/generated-sources/openapi</output>
-                            <apiPackage>com.egalaber.buildbruh.mcp.api</apiPackage>
-                            <modelPackage>com.egalaber.buildbruh.mcp.api.model</modelPackage>
-                            <invokerPackage>com.egalaber.buildbruh.mcp.api.invoker</invokerPackage>
-                            <generateSupportingFiles>true</generateSupportingFiles>
-                            <generateApiTests>false</generateApiTests>
-                            <generateApiDocumentation>false</generateApiDocumentation>
-                            <generateModelTests>false</generateModelTests>
-                            <generateModelDocumentation>false</generateModelDocumentation>
-                            <configOptions>
-                                <useSpringBoot4>true</useSpringBoot4>
-                                <useJackson3>true</useJackson3>
-                                <openApiNullable>false</openApiNullable>
-                                <useBeanValidation>false</useBeanValidation>
-                                <dateLibrary>java8</dateLibrary>
-                                <sourceFolder>src/main/java</sourceFolder>
-                            </configOptions>
-                            <typeMappings>
-                                <typeMapping>DateTime=Instant</typeMapping>
-                            </typeMappings>
-                            <importMappings>
-                                <importMapping>Instant=java.time.Instant</importMapping>
-                            </importMappings>
                         </configuration>
                     </execution>
                 </executions>
@@ -209,13 +188,6 @@
                         <goals>
                             <goal>report</goal>
                         </goals>
-                        <configuration>
-                            <!-- The generated API client (generated into target/) has no hand-written code, so the
-                                 totals and the HTML report cover the hand-written code only. -->
-                            <excludes>
-                                <exclude>com/egalaber/buildbruh/mcp/api/**</exclude>
-                            </excludes>
-                        </configuration>
                     </execution>
                 </executions>
             </plugin>
@@ -224,7 +196,7 @@
                 <artifactId>spotless-maven-plugin</artifactId>
                 <version>${spotless.version}</version>
                 <configuration>
-                    <!-- Generated sources live under target/, so list the hand-written ones explicitly. -->
+                    <!-- List the hand-written sources explicitly. -->
                     <java>
                         <includes>
                             <include>src/main/java/**/*.java</include>

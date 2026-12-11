@@ -1,6 +1,6 @@
 package com.egalaber.buildbruh.mcp;
 
-import com.egalaber.buildbruh.mcp.api.ProjectsApi;
+import com.egalaber.buildbruh.client.ProjectsApi;
 import io.modelcontextprotocol.spec.McpSchema;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.stereotype.Component;

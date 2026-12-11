@@ -1,14 +1,14 @@
 package com.egalaber.buildbruh.mcp;
 
-import com.egalaber.buildbruh.mcp.api.BuildNumbersApi;
-import com.egalaber.buildbruh.mcp.api.BuildSetsApi;
-import com.egalaber.buildbruh.mcp.api.BuildsApi;
-import com.egalaber.buildbruh.mcp.api.DeploymentsApi;
-import com.egalaber.buildbruh.mcp.api.ProjectsApi;
-import com.egalaber.buildbruh.mcp.api.SearchDataApi;
-import com.egalaber.buildbruh.mcp.api.ServersApi;
-import com.egalaber.buildbruh.mcp.api.StatsApi;
-import com.egalaber.buildbruh.mcp.api.invoker.ApiClient;
+import com.egalaber.buildbruh.client.BuildNumbersApi;
+import com.egalaber.buildbruh.client.BuildSetsApi;
+import com.egalaber.buildbruh.client.BuildsApi;
+import com.egalaber.buildbruh.client.DeploymentsApi;
+import com.egalaber.buildbruh.client.ProjectsApi;
+import com.egalaber.buildbruh.client.SearchDataApi;
+import com.egalaber.buildbruh.client.ServersApi;
+import com.egalaber.buildbruh.client.StatsApi;
+import com.egalaber.buildbruh.client.invoker.ApiClient;
 import java.time.Duration;
 import org.apache.hc.client5.http.config.ConnectionConfig;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;

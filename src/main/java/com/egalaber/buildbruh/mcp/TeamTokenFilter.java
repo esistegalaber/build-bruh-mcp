@@ -1,6 +1,6 @@
 package com.egalaber.buildbruh.mcp;
 
-import com.egalaber.buildbruh.mcp.api.model.IExceptionInfo;
+import com.egalaber.buildbruh.client.model.IExceptionInfo;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
