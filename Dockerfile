@@ -6,13 +6,13 @@
 
 # Extract stage: splits the jar into layers with the same distroless Java 25 the image runs on, so no other JDK or
 # shell is needed. /tmp is writable for the nonroot user. Pinned by digest; Dependabot updates it.
-FROM gcr.io/distroless/java25-debian13:nonroot@sha256:4618e7a1a1f5177222985347e1ffd503076f6be5837b89c8fd02800bd8551bde AS extract
+FROM gcr.io/distroless/java25-debian13:nonroot@sha256:1824306a43ade0e23658a606e8b6bd4422778a5e5d437cfc7c4035dce32396ca AS extract
 WORKDIR /tmp
 COPY target/build-bruh-mcp-*.jar application.jar
 RUN ["/usr/bin/java", "-Djarmode=tools", "-jar", "application.jar", "extract", "--layers", "--destination", "extracted"]
 
 # Runtime stage: distroless Java 25, no shell, no package manager, JRE only. Pinned by digest; Dependabot updates it.
-FROM gcr.io/distroless/java25-debian13:nonroot@sha256:4618e7a1a1f5177222985347e1ffd503076f6be5837b89c8fd02800bd8551bde
+FROM gcr.io/distroless/java25-debian13:nonroot@sha256:1824306a43ade0e23658a606e8b6bd4422778a5e5d437cfc7c4035dce32396ca
 LABEL org.opencontainers.image.source="https://github.com/esistegalaber/build-bruh-mcp" \
       org.opencontainers.image.description="Build Bruh MCP server: lets an AI assistant read a Team's data with its Team token" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
