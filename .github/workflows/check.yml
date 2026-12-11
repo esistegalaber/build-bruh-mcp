@@ -9,6 +9,10 @@ on:
   pull_request:
     types: [ opened, synchronize, reopened ]
   workflow_call:
+    secrets:
+      PACKAGES_TOKEN:
+        description: Classic PAT with read:packages, which resolves build-bruh-client from GitHub Packages
+        required: false
 
 permissions: {}
 
@@ -19,8 +23,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The specs need no Docker: the server boots in the test JVM and the API is a WireMock stub. No packages-token: the
-  # build has no GitHub Packages dependency.
+  # The specs need no Docker: the server boots in the test JVM and the API is a WireMock stub. build-bruh-client (the
+  # API's Java client) comes from GitHub Packages, which needs a token even to read. Maven packages are scoped to their
+  # own repo, so this repo's GITHUB_TOKEN can't read them: the secret PACKAGES_TOKEN holds a classic PAT with read:packages.
   build:
     name: Build
     runs-on: ubuntu-latest
@@ -35,6 +40,7 @@ jobs:
       # ./mvnw -B verify; uploads the jar as app-jar for release.yml's image
       - uses: esistegalaber/build-bruh-workflows/.github/actions/maven-build@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
         with:
+          packages-token: ${{ secrets.PACKAGES_TOKEN }}
           artifact: app-jar
       # After a successful build, so Trivy reads the parents, BOMs and dependencies from ~/.m2, which the build filled.
       - uses: esistegalaber/build-bruh-workflows/.github/actions/dependency-scan@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
@@ -45,8 +51,7 @@ jobs:
         with:
           report: target/site/jacoco/jacoco.xml
           src-roots: src/main/java
-      # Total line and branch coverage of the hand-written code (the generated client is excluded from the report in
-      # the pom), from the totals JaCoCo wrote to jacoco.xml. Every run shows it, also when a later step fails.
+      # Total line and branch coverage of the hand-written code, from the totals JaCoCo wrote to jacoco.xml. Every run shows it, also when a later step fails.
       # python3 is preinstalled on ubuntu-latest.
       - name: Show the coverage in the run summary
         if: ${{ !cancelled() }}

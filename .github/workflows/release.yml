@@ -22,6 +22,8 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/check.yml
+    secrets:
+      PACKAGES_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
 
   # Only after every check job passed, the security scan included. A hand-started run on another branch publishes nothing.
   image:

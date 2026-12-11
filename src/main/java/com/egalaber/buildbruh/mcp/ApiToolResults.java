@@ -1,6 +1,6 @@
 package com.egalaber.buildbruh.mcp;
 
-import com.egalaber.buildbruh.mcp.api.model.IExceptionInfo;
+import com.egalaber.buildbruh.client.model.IExceptionInfo;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.util.function.Supplier;
 import org.springframework.web.client.RestClientException;

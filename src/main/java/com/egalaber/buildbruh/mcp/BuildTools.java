@@ -1,11 +1,11 @@
 package com.egalaber.buildbruh.mcp;
 
-import com.egalaber.buildbruh.mcp.api.BuildNumbersApi;
-import com.egalaber.buildbruh.mcp.api.BuildsApi;
-import com.egalaber.buildbruh.mcp.api.SearchDataApi;
-import com.egalaber.buildbruh.mcp.api.StatsApi;
-import com.egalaber.buildbruh.mcp.api.model.IBuildSearch;
-import com.egalaber.buildbruh.mcp.api.model.SortDirection;
+import com.egalaber.buildbruh.client.BuildNumbersApi;
+import com.egalaber.buildbruh.client.BuildsApi;
+import com.egalaber.buildbruh.client.SearchDataApi;
+import com.egalaber.buildbruh.client.StatsApi;
+import com.egalaber.buildbruh.client.model.IBuildSearch;
+import com.egalaber.buildbruh.client.model.SortDirection;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.util.Map;

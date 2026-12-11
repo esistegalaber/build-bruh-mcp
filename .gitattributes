@@ -1,6 +1,3 @@
-# The contract copy is regenerated into a client at build time and compared with the API's by eye or diff: keep
-# its line endings the same on every checkout
-src/main/resources/openapi/build-bruh-api.yaml text eol=lf
 *.sh text eol=lf
 mvnw text eol=lf
 *.cmd text eol=crlf

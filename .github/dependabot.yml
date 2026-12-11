@@ -9,6 +9,13 @@ registries:
     url: https://github.com
     username: x-access-token
     password: ${{secrets.BUILD_BRUH_WORKFLOWS_TOKEN}}
+  # The Maven run reads build-bruh-client from GitHub Packages, which needs a token even to read. The Dependabot secret
+  # PACKAGES_TOKEN (README, "CI") is the same classic PAT with read:packages as the Actions secret.
+  github-packages:
+    type: maven-repository
+    url: https://maven.pkg.github.com/esistegalaber/build-bruh-contract
+    username: x-access-token
+    password: ${{secrets.PACKAGES_TOKEN}}
 
 updates:
   # The SHA-pinned actions in .github/workflows: Dependabot opens a PR with the new commit SHA
@@ -27,12 +34,17 @@ updates:
   # Monthly, with minor and patch updates grouped into one PR; major updates come one PR each.
   - package-ecosystem: maven
     directory: /
+    registries:
+      - github-packages
     schedule:
       interval: monthly
     # A new release waits a week before it is proposed (zizmor's dependabot-cooldown)
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
+    # build-bruh-client is released with the contract: bumping it is deliberate (a contract change), never Dependabot's.
+    ignore:
+      - dependency-name: com.egalaber.buildbruh:build-bruh-client
     groups:
       maven-minor-and-patch:
         update-types:
