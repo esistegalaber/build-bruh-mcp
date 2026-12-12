@@ -2,8 +2,6 @@
 
 Spring Boot 4.2 (Java 25) MCP server for the Build Bruh API, on Spring AI 2.1 (`STATELESS` protocol, WebMVC, endpoint `/mcp`). Tests are Spock specs (Groovy). Build, test, run and connect a client: see `README.md`.
 
-Package `com.egalaber.buildbruh.mcp`: `TeamTokenFilter` (the 401 on `/mcp`), `ForwardAuthorizationInterceptor` + `ApiClientConfig` (the API client), `ProjectTools`, `DeploymentTools`, `BuildSetTools`, `BuildTools` (`@McpTool` methods), `PipelinePrompts` (the `@McpPrompt` `setup_pipeline`, text in `src/main/resources/prompts/setup-pipeline.md`), `ApiToolResults` (maps API outcomes to tool results).
-
 ## Gotchas
 
 - **The API client is a dependency, not code here.** `com.egalaber.buildbruh:build-bruh-client` (pom property `build-bruh-client.version`, the one place; Dependabot ignores it, a bump after a contract release is by hand) holds the client and models (`com.egalaber.buildbruh.client`, `.model`, `.invoker`), generated and released by build-bruh-contract. Never copy or hand-write them; change the contract there. It comes from GitHub Packages, which needs a token even to read (`~/.m2/settings.xml` server `github`; CI's secret `PACKAGES_TOKEN`; local or rc client: README). The models are classes, not records.
