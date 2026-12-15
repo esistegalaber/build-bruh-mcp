@@ -78,7 +78,7 @@ Images are published by `release.yml` for release tags (`X.Y.Z`, `X.Y` and `late
 on `main` (`gh workflow run release.yml -R esistegalaber/build-bruh-mcp`: `main` and `sha-<7>`). Pushes to `main` and
 PRs run the checks only and publish nothing. An image is built only after every check of the run passed (specs, the
 security scan) and its Trivy scan passed, and it packs the jar that run tested; a tag's jar carries `X.Y.Z`. The images
-are amd64 only.
+are amd64 only. Each release run (a tag or a hand-started run on `main`) also registers its build in Build Bruh, with the image reference as `artifact`.
 
 ```shell
 docker run -d --read-only --tmpfs /tmp -p 8090:8080 \
@@ -181,7 +181,7 @@ The build reads `build-bruh-client` from GitHub Packages with the Actions secret
 | Workflow | Runs on | What |
 |---|---|---|
 | `check.yml` | pushes to `main`, PRs (and called by `release.yml`) | `build`: the Maven build (`./mvnw -B verify`, uploads the jar as `app-jar`), Dependency scan, Coverage gate, the coverage summary and report; `security`: the Security stage; `workflow-lint`: the Workflow lint stage |
-| `release.yml` | `vX.Y.Z` tags, hand-started runs on `main` | `check.yml`, then the Image stage with `publish: true`, which packs the jar that run tested (see [Run as Docker service](#run-as-docker-service)) |
+| `release.yml` | `vX.Y.Z` tags, hand-started runs on `main` | `check.yml`, then the Image stage with `publish: true`, which packs the jar that run tested (see [Run as Docker service](#run-as-docker-service)), then the Register build stage, which registers the build in Build Bruh (Actions secret `BRUH_TOKEN`, a Team token `build-bruh-mcp`; only warns when Build Bruh fails) |
 | `ghcr-cleanup.yml` | weekly, by hand | the Image cleanup stage |
 
 A new push to a PR cancels its running `check.yml`. There is no image smoke test in CI. Only `release.yml` holds `packages: write`.

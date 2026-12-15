@@ -2,6 +2,7 @@
 # (main and sha-<7>): gh workflow run release.yml -R esistegalaber/build-bruh-mcp
 # check.yml runs first, then the Image stage packs the jar that run tested. Only this workflow holds packages: write.
 # The jar's version on a tag is the tag's X.Y.Z (the Maven build stage passes it), so the tested jar already carries it.
+# After the image, the run registers its build in Build Bruh (secret BRUH_TOKEN); that job only warns, it never fails the release.
 name: Release
 
 on:
@@ -32,9 +33,37 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: esistegalaber/build-bruh-workflows/.github/workflows/image.yml@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
+    uses: esistegalaber/build-bruh-workflows/.github/workflows/image.yml@191da36d308a8ac0b11f68a74bee2901a00f2c36 # v0.3.0
     with:
       artifact: app-jar
       artifact-path: target
       description: "Build Bruh MCP server: lets an AI assistant read a Team's data with its Team token"
       publish: true
+
+  # The reference of the image the Image stage published: the tag without its v on a release, sha-<7> on main
+  # (as metadata-action's type=sha). Expressions can't cut strings and github.ref_name keeps the v. Skipped with the image.
+  image-ref:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      ref: ${{ steps.ref.outputs.ref }}
+    steps:
+      - id: ref
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            tag="${GITHUB_REF#refs/tags/v}"
+          else
+            tag="sha-${GITHUB_SHA::7}"
+          fi
+          echo "ref=ghcr.io/${GITHUB_REPOSITORY}:$tag" >> "$GITHUB_OUTPUT"
+
+  # Skipped with the image on another branch. Never fails the run: without BRUH_TOKEN or with Build Bruh down it only warns.
+  register:
+    needs: [ image, image-ref ]
+    permissions: {}
+    uses: esistegalaber/build-bruh-workflows/.github/workflows/register-build.yml@191da36d308a8ac0b11f68a74bee2901a00f2c36 # v0.3.0
+    with:
+      artifact: ${{ needs.image-ref.outputs.ref }}
+    secrets:
+      BRUH_TOKEN: ${{ secrets.BRUH_TOKEN }}
