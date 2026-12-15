@@ -38,16 +38,16 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       # ./mvnw -B verify; uploads the jar as app-jar for release.yml's image
-      - uses: esistegalaber/build-bruh-workflows/.github/actions/maven-build@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
+      - uses: esistegalaber/build-bruh-workflows/.github/actions/maven-build@191da36d308a8ac0b11f68a74bee2901a00f2c36 # v0.3.0
         with:
           packages-token: ${{ secrets.PACKAGES_TOKEN }}
           artifact: app-jar
       # After a successful build, so Trivy reads the parents, BOMs and dependencies from ~/.m2, which the build filled.
-      - uses: esistegalaber/build-bruh-workflows/.github/actions/dependency-scan@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
+      - uses: esistegalaber/build-bruh-workflows/.github/actions/dependency-scan@191da36d308a8ac0b11f68a74bee2901a00f2c36 # v0.3.0
         with:
           skip-dirs: target
       # Fails when under 80% of the changed lines in src/main/java are covered by the specs
-      - uses: esistegalaber/build-bruh-workflows/.github/actions/coverage-gate@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
+      - uses: esistegalaber/build-bruh-workflows/.github/actions/coverage-gate@191da36d308a8ac0b11f68a74bee2901a00f2c36 # v0.3.0
         with:
           report: target/site/jacoco/jacoco.xml
           src-roots: src/main/java
@@ -95,7 +95,7 @@ jobs:
   security:
     permissions:
       contents: read
-    uses: esistegalaber/build-bruh-workflows/.github/workflows/security.yml@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
+    uses: esistegalaber/build-bruh-workflows/.github/workflows/security.yml@191da36d308a8ac0b11f68a74bee2901a00f2c36 # v0.3.0
     with:
       semgrep-config: p/default p/java
       semgrep-paths: src/main
@@ -103,4 +103,4 @@ jobs:
   workflow-lint:
     permissions:
       contents: read
-    uses: esistegalaber/build-bruh-workflows/.github/workflows/workflow-lint.yml@3469bf17d8a675e49d3615af557d6b492c81eba1 # v0.2.0
+    uses: esistegalaber/build-bruh-workflows/.github/workflows/workflow-lint.yml@191da36d308a8ac0b11f68a74bee2901a00f2c36 # v0.3.0
