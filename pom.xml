@@ -18,8 +18,8 @@
     <description>Build Bruh MCP server</description>
     <licenses>
         <license>
-            <name>GNU Affero General Public License v3.0 only</name>
-            <url>https://www.gnu.org/licenses/agpl-3.0.txt</url>
+            <name>MIT License</name>
+            <url>https://opensource.org/licenses/MIT</url>
         </license>
     </licenses>
 
