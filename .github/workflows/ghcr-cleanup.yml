@@ -14,6 +14,6 @@ jobs:
   cleanup:
     permissions:
       packages: write
-    uses: esistegalaber/build-bruh-workflows/.github/workflows/image-cleanup.yml@191da36d308a8ac0b11f68a74bee2901a00f2c36 # v0.3.0
+    uses: esistegalaber/build-bruh-workflows/.github/workflows/image-cleanup.yml@1f41a5a230eafc0d59b112c653bac4064574c167 # v0.5.0
     with:
       package: build-bruh-mcp

@@ -2,13 +2,6 @@
 version: 2
 
 registries:
-  # Dependabot can't read the private build-bruh-workflows without a token. The Dependabot secret
-  # BUILD_BRUH_WORKFLOWS_TOKEN (README, "CI") is a fine-grained token with Contents read-only on that repo.
-  github-workflows:
-    type: git
-    url: https://github.com
-    username: x-access-token
-    password: ${{secrets.BUILD_BRUH_WORKFLOWS_TOKEN}}
   # The Maven run reads build-bruh-client from GitHub Packages, which needs a token even to read. The Dependabot secret
   # PACKAGES_TOKEN (README, "CI") is the same classic PAT with read:packages as the Actions secret.
   github-packages:
@@ -22,8 +15,6 @@ updates:
   # (and updates the version comment) when an action releases a new version, the shared stages included.
   - package-ecosystem: github-actions
     directory: /
-    registries:
-      - github-workflows
     schedule:
       interval: weekly
     # A new release waits a week before it is proposed (zizmor's dependabot-cooldown)
