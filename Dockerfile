@@ -15,7 +15,7 @@ RUN ["/usr/bin/java", "-Djarmode=tools", "-jar", "application.jar", "extract", "
 FROM gcr.io/distroless/java25-debian13:nonroot@sha256:1824306a43ade0e23658a606e8b6bd4422778a5e5d437cfc7c4035dce32396ca
 LABEL org.opencontainers.image.source="https://github.com/esistegalaber/build-bruh-mcp" \
       org.opencontainers.image.description="Build Bruh MCP server: lets an AI assistant read a Team's data with its Team token" \
-      org.opencontainers.image.licenses="AGPL-3.0-only"
+      org.opencontainers.image.licenses="MIT"
 WORKDIR /app
 # One layer each, least to most often changed: a code change doesn't re-ship the dependencies
 COPY --from=extract /tmp/extracted/dependencies/ ./

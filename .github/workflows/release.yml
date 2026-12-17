@@ -39,6 +39,7 @@ jobs:
       artifact-path: target
       description: "Build Bruh MCP server: lets an AI assistant read a Team's data with its Team token"
       publish: true
+      licence: MIT
 
   # The reference of the image the Image stage published: the tag without its v on a release, sha-<7> on main
   # (as metadata-action's type=sha). Expressions can't cut strings and github.ref_name keeps the v. Skipped with the image.

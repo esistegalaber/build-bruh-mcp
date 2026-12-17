@@ -192,4 +192,4 @@ A new push to a PR cancels its running `check.yml`. There is no image smoke test
 
 ## License
 
-AGPL-3.0-only, see `LICENSE`.
+MIT, see `LICENSE`, from the release after `v0.9.0` on. Up to `v0.9.0` the licence is AGPL-3.0-only.
