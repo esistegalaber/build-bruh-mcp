@@ -13,6 +13,9 @@ on:
       PACKAGES_TOKEN:
         description: Classic PAT with read:packages, which resolves build-bruh-client from GitHub Packages
         required: false
+      SONAR_TOKEN:
+        description: SonarCloud token; release.yml doesn't pass it, so the Sonar step does nothing in its runs
+        required: false
 
 permissions: {}
 
@@ -38,19 +41,25 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       # ./mvnw -B verify; uploads the jar as app-jar for release.yml's image
-      - uses: esistegalaber/build-bruh-workflows/.github/actions/maven-build@191da36d308a8ac0b11f68a74bee2901a00f2c36 # v0.3.0
+      - uses: esistegalaber/build-bruh-workflows/.github/actions/maven-build@1f41a5a230eafc0d59b112c653bac4064574c167 # v0.5.0
         with:
           packages-token: ${{ secrets.PACKAGES_TOKEN }}
           artifact: app-jar
       # After a successful build, so Trivy reads the parents, BOMs and dependencies from ~/.m2, which the build filled.
-      - uses: esistegalaber/build-bruh-workflows/.github/actions/dependency-scan@191da36d308a8ac0b11f68a74bee2901a00f2c36 # v0.3.0
+      - uses: esistegalaber/build-bruh-workflows/.github/actions/dependency-scan@1f41a5a230eafc0d59b112c653bac4064574c167 # v0.5.0
         with:
           skip-dirs: target
       # Fails when under 80% of the changed lines in src/main/java are covered by the specs
-      - uses: esistegalaber/build-bruh-workflows/.github/actions/coverage-gate@191da36d308a8ac0b11f68a74bee2901a00f2c36 # v0.3.0
+      - uses: esistegalaber/build-bruh-workflows/.github/actions/coverage-gate@1f41a5a230eafc0d59b112c653bac4064574c167 # v0.5.0
         with:
           report: target/site/jacoco/jacoco.xml
           src-roots: src/main/java
+      # SonarCloud analysis with the JaCoCo report; informational (the Coverage gate above is the enforced check). The stage
+      # does nothing on tags, without a token (Dependabot PRs, release.yml's call: the secret isn't passed) and while the repo is private.
+      - uses: esistegalaber/build-bruh-workflows/.github/actions/sonar@1f41a5a230eafc0d59b112c653bac4064574c167 # v0.5.0
+        with:
+          sonar-token: ${{ secrets.SONAR_TOKEN }}
+          packages-token: ${{ secrets.PACKAGES_TOKEN }}
       # Total line and branch coverage of the hand-written code, from the totals JaCoCo wrote to jacoco.xml. Every run shows it, also when a later step fails.
       # python3 is preinstalled on ubuntu-latest.
       - name: Show the coverage in the run summary
@@ -95,7 +104,7 @@ jobs:
   security:
     permissions:
       contents: read
-    uses: esistegalaber/build-bruh-workflows/.github/workflows/security.yml@191da36d308a8ac0b11f68a74bee2901a00f2c36 # v0.3.0
+    uses: esistegalaber/build-bruh-workflows/.github/workflows/security.yml@1f41a5a230eafc0d59b112c653bac4064574c167 # v0.5.0
     with:
       semgrep-config: p/default p/java
       semgrep-paths: src/main
@@ -103,4 +112,4 @@ jobs:
   workflow-lint:
     permissions:
       contents: read
-    uses: esistegalaber/build-bruh-workflows/.github/workflows/workflow-lint.yml@191da36d308a8ac0b11f68a74bee2901a00f2c36 # v0.3.0
+    uses: esistegalaber/build-bruh-workflows/.github/workflows/workflow-lint.yml@1f41a5a230eafc0d59b112c653bac4064574c167 # v0.5.0
