@@ -1,5 +1,5 @@
-# Publishes the image: on a release tag vX.Y.Z (X.Y.Z, X.Y and latest) and on a run started by hand on main
-# (main and sha-<7>): gh workflow run release.yml -R esistegalaber/build-bruh-mcp
+# Publishes the image: on a release tag vX.Y.Z (X.Y.Z, X.Y and latest) and on every push to main (main and sha-<7>);
+# a run started by hand on main re-publishes them: gh workflow run release.yml -R esistegalaber/build-bruh-mcp
 # check.yml runs first, then the Image stage packs the jar that run tested. Only this workflow holds packages: write.
 # The jar's version on a tag is the tag's X.Y.Z (the Maven build stage passes it), so the tested jar already carries it.
 # After the image, the run registers its build in Build Bruh (secret BRUH_TOKEN); that job only warns, it never fails the release.
@@ -7,6 +7,7 @@ name: Release
 
 on:
   push:
+    branches: [ "main" ]
     tags: [ "v*" ]
   workflow_dispatch:
 
@@ -25,8 +26,10 @@ jobs:
     uses: ./.github/workflows/check.yml
     secrets:
       PACKAGES_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
-  # Only after every check job passed, the security scan included. A hand-started run on another branch publishes nothing.
+  # Only after every check job passed, the security scan included. A push to main publishes main and sha-<7>, a hand-started
+  # run on main re-publishes them; a hand-started run on another branch publishes nothing.
   image:
     needs: [ check ]
     if: ${{ startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' }}

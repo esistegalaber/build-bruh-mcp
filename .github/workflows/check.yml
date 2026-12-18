@@ -1,11 +1,9 @@
 # The checks, on the shared stages of esistegalaber/build-bruh-workflows (pinned to a release by its commit SHA;
-# Dependabot bumps the pin). Runs on pushes to main and PRs, and can be called by a release workflow before an image
+# Dependabot bumps the pin). Runs on PRs, and is called by release.yml (tags, pushes to main, hand starts) before an image
 # is built. Local steps only this repo needs: the coverage summary and the HTML coverage report.
 name: Check
 
 on:
-  push:
-    branches: [ "main" ]
   pull_request:
     types: [ opened, synchronize, reopened ]
   workflow_call:
@@ -14,13 +12,13 @@ on:
         description: Classic PAT with read:packages, which resolves build-bruh-client from GitHub Packages
         required: false
       SONAR_TOKEN:
-        description: SonarCloud token; release.yml doesn't pass it, so the Sonar step does nothing in its runs
+        description: SonarCloud token; release.yml passes it, so main is analysed in its runs
         required: false
 
 permissions: {}
 
 # One run per ref at a time. On PRs, a new push cancels the running one: its result would be replaced anyway. On main,
-# runs queue. In a called workflow github.workflow is the caller's, so the group is named here.
+# runs queue, so a push's run and a hand-started release run on main run their checks one after the other. In a called workflow github.workflow is the caller's, so the group is named here.
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
