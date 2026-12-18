@@ -74,14 +74,14 @@ Published images are on GHCR, public, no login needed:
 
 ```shell
 docker pull ghcr.io/esistegalaber/build-bruh-mcp:latest   # the newest release (also X.Y.Z and X.Y)
-docker pull ghcr.io/esistegalaber/build-bruh-mcp:main     # the last hand-started run on main (also sha-<7>)
+docker pull ghcr.io/esistegalaber/build-bruh-mcp:main     # the last commit merged to main (also sha-<7>)
 ```
 
-Images are published by `release.yml` for release tags (`X.Y.Z`, `X.Y` and `latest`) and by a run started by hand
-on `main` (`gh workflow run release.yml -R esistegalaber/build-bruh-mcp`: `main` and `sha-<7>`). Pushes to `main` and
-PRs run the checks only and publish nothing. An image is built only after every check of the run passed (specs, the
+Images are published by `release.yml` for release tags (`X.Y.Z`, `X.Y` and `latest`) and for every push to `main` (`main`
+and `sha-<7>`); a run started by hand on `main` (`gh workflow run release.yml -R esistegalaber/build-bruh-mcp`) re-publishes
+them. PRs run the checks only and publish nothing. An image is built only after every check of the run passed (specs, the
 security scan) and its Trivy scan passed, and it packs the jar that run tested; a tag's jar carries `X.Y.Z`. The images
-are amd64 only. Each release run (a tag or a hand-started run on `main`) also registers its build in Build Bruh, with the image reference as `artifact`.
+are amd64 only. Each release run (a tag, a push to `main` or a hand-started run on `main`) also registers its build in Build Bruh, with the image reference as `artifact`.
 
 ```shell
 docker run -d --read-only --tmpfs /tmp -p 8090:8080 \
@@ -150,7 +150,7 @@ CI resolves the client with the repo secret `PACKAGES_TOKEN`, a classic PAT with
 
 ### Coverage gate
 
-On every push and PR, the `build` job also runs the Coverage gate stage, [diff-cover](https://github.com/Bachmann1234/diff_cover) on `jacoco.xml`, and fails when **less than 80% of the changed lines** in `src/main/java` are covered. Only lines JaCoCo measures count: specs, resources and the pom don't, and a change without such lines passes. The changed lines are those of the range the run covers: a push's `before..after`, `origin/main` on a new branch or when `before` is all zeros, a PR's base to head. The figure and each file's uncovered lines are on the run's summary page, pass or fail.
+On every PR and every push to `main`, the `build` job also runs the Coverage gate stage, [diff-cover](https://github.com/Bachmann1234/diff_cover) on `jacoco.xml`, and fails when **less than 80% of the changed lines** in `src/main/java` are covered. Only lines JaCoCo measures count: specs, resources and the pom don't, and a change without such lines passes. The changed lines are those of the range the run covers: a push's `before..after`, `origin/main` on a new branch or when `before` is all zeros, a PR's base to head. The figure and each file's uncovered lines are on the run's summary page, pass or fail.
 
 Run it locally after `./mvnw verify`, with your changes committed (it compares the commits against the ref):
 
@@ -163,7 +163,7 @@ The stage sets the diff-cover version, which Dependabot doesn't update; use the 
 
 ## Security checks
 
-Every push and PR runs three checks in CI. Semgrep and gitleaks run in the `security` job of `check.yml` (the Security stage); Trivy `fs` runs in its `build` job (the Dependency scan stage), after a successful `./mvnw -B verify`, so it resolves the pom's parents, BOMs and dependencies from the local Maven repository (`~/.m2`) that the build filled and doesn't ask Maven Central (which rate-limits with a 429):
+Every PR and every push to `main` runs three checks in CI (a push through `release.yml`, which calls `check.yml`). Semgrep and gitleaks run in the `security` job of `check.yml` (the Security stage); Trivy `fs` runs in its `build` job (the Dependency scan stage), after a successful `./mvnw -B verify`, so it resolves the pom's parents, BOMs and dependencies from the local Maven repository (`~/.m2`) that the build filled and doesn't ask Maven Central (which rate-limits with a 429):
 
 | Check | What | Fails the run on |
 |---|---|---|
@@ -171,7 +171,7 @@ Every push and PR runs three checks in CI. Semgrep and gitleaks run in the `secu
 | gitleaks | the commits of the run: a push's `before..after`, a PR's base to head, `origin/main` on a new branch | any secret |
 | Trivy `fs` | the Maven dependencies in `pom.xml` | a HIGH or CRITICAL finding that has a fix |
 
-The Image stage's Trivy scan (`release.yml`: release tags and hand-started runs on `main`) covers the base image's OS packages. Dependabot proposes updates for GitHub Actions, Maven dependencies and the Docker base images.
+The Image stage's Trivy scan (`release.yml`: release tags, pushes to `main` and hand-started runs on `main`) covers the base image's OS packages. Dependabot proposes updates for GitHub Actions, Maven dependencies and the Docker base images.
 
 A false positive is suppressed only through the tool's ignore file in the repo root (`.semgrepignore`, `.gitleaksignore`, `.trivyignore`), and every entry carries a comment that says why. Run a check locally with its Docker image, for example `docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo`.
 
@@ -183,15 +183,15 @@ The build reads `build-bruh-client` from GitHub Packages with the Actions secret
 
 | Workflow | Runs on | What |
 |---|---|---|
-| `check.yml` | pushes to `main`, PRs (and called by `release.yml`) | `build`: the Maven build (`./mvnw -B verify`, uploads the jar as `app-jar`), Dependency scan, Coverage gate, Sonar, the coverage summary and report; `security`: the Security stage; `workflow-lint`: the Workflow lint stage |
-| `release.yml` | `vX.Y.Z` tags, hand-started runs on `main` | `check.yml`, then the Image stage with `publish: true`, which packs the jar that run tested (see [Run as Docker service](#run-as-docker-service)), then the Register build stage, which registers the build in Build Bruh (Actions secret `BRUH_TOKEN`, a Team token `build-bruh-mcp`; only warns when Build Bruh fails) |
+| `check.yml` | PRs (and called by `release.yml`) | `build`: the Maven build (`./mvnw -B verify`, uploads the jar as `app-jar`), Dependency scan, Coverage gate, Sonar, the coverage summary and report; `security`: the Security stage; `workflow-lint`: the Workflow lint stage |
+| `release.yml` | `vX.Y.Z` tags, pushes to `main`, hand-started runs on `main` | `check.yml` (with the `SONAR_TOKEN` secret passed on), then the Image stage with `publish: true`, which packs the jar that run tested (see [Run as Docker service](#run-as-docker-service)), then the Register build stage, which registers the build in Build Bruh (Actions secret `BRUH_TOKEN`, a Team token `build-bruh-mcp`; only warns when Build Bruh fails) |
 | `ghcr-cleanup.yml` | weekly, by hand | the Image cleanup stage |
 
 A new push to a PR cancels its running `check.yml`. There is no image smoke test in CI. Only `release.yml` holds `packages: write`.
 
 ## SonarCloud
 
-The `build` job runs the Sonar stage after the Coverage gate: `./mvnw -B sonar:sonar` sends the analysis, with the JaCoCo report the build wrote, to the SonarCloud project [`esistegalaber_build-bruh-mcp`](https://sonarcloud.io/project/overview?id=esistegalaber_build-bruh-mcp) (the `sonar.*` properties are in `pom.xml`). It runs on pushes to `main` and on PRs, and does nothing, without failing the job, on release tags (each tag would become a Sonar branch), without the Actions secret `SONAR_TOKEN` (Dependabot PRs get no secrets, and `release.yml`'s call doesn't pass it) and while the repo is private (SonarCloud's free plan covers public repos only). Sonar's quality gate is informational: it is not a required check, and the [Coverage gate](#coverage-gate) stays the check that blocks a merge, next to the [security checks](#security-checks). SonarCloud's Automatic Analysis must stay off, because it clashes with this analysis.
+The `build` job runs the Sonar stage after the Coverage gate: `./mvnw -B sonar:sonar` sends the analysis, with the JaCoCo report the build wrote, to the SonarCloud project [`esistegalaber_build-bruh-mcp`](https://sonarcloud.io/project/overview?id=esistegalaber_build-bruh-mcp) (the `sonar.*` properties are in `pom.xml`). It runs on pushes to `main` (in `release.yml`'s checks, which pass the token) and on PRs, and does nothing, without failing the job, on release tags (each tag would become a Sonar branch), without the Actions secret `SONAR_TOKEN` (Dependabot PRs get no secrets) and while the repo is private (SonarCloud's free plan covers public repos only). Sonar's quality gate is informational: it is not a required check, and the [Coverage gate](#coverage-gate) stays the check that blocks a merge, next to the [security checks](#security-checks). SonarCloud's Automatic Analysis must stay off, because it clashes with this analysis.
 
 ## Formatting
 
